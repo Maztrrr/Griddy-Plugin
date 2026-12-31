@@ -3,6 +3,7 @@
 #include "Parameters/ParameterDefinitions.h"
 #include "Parameters/ParameterSetup.h"
 #include "Parameters/ParameterEvaluation.h"
+#include "Geometry/GeometryEngine.h"
 #include "Utilities/PixelFormatUtils.h"
 
 #include "AE_EffectCB.h"
@@ -21,9 +22,47 @@ namespace Griddy
 namespace
 {
 
+struct RenderState
+{
+    EvaluatedParams params;
+    GeometryOutput geometry;
+};
+
 void DeletePreRenderData(void* preRenderDataPV)
 {
-    delete reinterpret_cast<EvaluatedParams*>(preRenderDataPV);
+    delete reinterpret_cast<RenderState*>(preRenderDataPV);
+}
+
+double RationalToDouble(const PF_RationalScale& scale, double fallback = 1.0)
+{
+    if (scale.den == 0)
+    {
+        return fallback;
+    }
+    const double v = static_cast<double>(scale.num) / static_cast<double>(scale.den);
+    return (v > 1e-6) ? v : fallback;
+}
+
+GeometryInput BuildGeometryInput(
+    const PF_InData* inData,
+    const EvaluatedParams& params,
+    const Bounds2D& clipBoundsLayer,
+    double originX,
+    double originY)
+{
+    GeometryInput geomInput;
+    geomInput.p1Layer = {params.p1X, params.p1Y};
+    geomInput.p2Layer = {params.p2X, params.p2Y};
+    geomInput.sizePercent = params.sizePercent;
+    geomInput.rotationDegrees = params.rotationDegrees;
+    geomInput.clipBoundsLayer = clipBoundsLayer;
+    geomInput.mapping = CoordinateMapping::Sanitized(
+        RationalToDouble(inData->downsample_x, 1.0),
+        RationalToDouble(inData->downsample_y, 1.0),
+        RationalToDouble(inData->pixel_aspect_ratio, 1.0),
+        originX,
+        originY);
+    return geomInput;
 }
 
 PF_Err HandleAbout(PF_InData* in_data, PF_OutData* outData)
@@ -62,21 +101,18 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
     }
 
     PF_Err err = PF_Err_NONE;
-    auto* evalParams = new (std::nothrow) EvaluatedParams();
-    if (!evalParams)
+    auto* state = new (std::nothrow) RenderState();
+    if (!state)
     {
         return PF_Err_OUT_OF_MEMORY;
     }
 
-    err = EvaluateParamsAtPreRender(inData, outData, *evalParams);
+    err = EvaluateParamsAtPreRender(inData, outData, state->params);
     if (err != PF_Err_NONE)
     {
-        delete evalParams;
+        delete state;
         return err;
     }
-
-    extra->output->pre_render_data = evalParams;
-    extra->output->delete_pre_render_data_func = DeletePreRenderData;
 
     PF_RenderRequest req = extra->input->output_request;
     req.preserve_rgb_of_zero_alpha = TRUE;
@@ -97,8 +133,27 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
 
     if (!err)
     {
+        const PF_LRect& boundsRect = !IsEmptyRect(&inResult.max_result_rect)
+            ? inResult.max_result_rect
+            : req.rect;
+        const Bounds2D clipBounds = {
+            static_cast<double>(boundsRect.left),
+            static_cast<double>(boundsRect.top),
+            static_cast<double>(boundsRect.right),
+            static_cast<double>(boundsRect.bottom)
+        };
+        state->geometry = GeometryEngine::Evaluate(
+            BuildGeometryInput(inData, state->params, clipBounds, 0.0, 0.0));
+
+        extra->output->pre_render_data = state;
+        extra->output->delete_pre_render_data_func = DeletePreRenderData;
+
         UnionLRect(&inResult.result_rect, &extra->output->result_rect);
         UnionLRect(&inResult.max_result_rect, &extra->output->max_result_rect);
+    }
+    else
+    {
+        delete state;
     }
 
     return err;
@@ -111,8 +166,8 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
         return PF_Err_BAD_CALLBACK_PARAM;
     }
 
-    const auto* evalParams = reinterpret_cast<const EvaluatedParams*>(extra->input->pre_render_data);
-    if (!evalParams)
+    const auto* state = reinterpret_cast<const RenderState*>(extra->input->pre_render_data);
+    if (!state)
     {
         return PF_Err_INTERNAL_STRUCT_DAMAGED;
     }
@@ -136,7 +191,11 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
 
         if (!err)
         {
-            // Phase 2 skeleton: pass-through copy verifying 8/16/32bpc SmartFX pipeline
+            GeometryOutput renderGeom = state->geometry;
+            renderGeom.mapping.bufferOriginX = static_cast<double>(outputWorld->origin_x);
+            renderGeom.mapping.bufferOriginY = static_cast<double>(outputWorld->origin_y);
+
+            // Phase 3 milestone: GeometryEngine evaluated; pixel/grid rendering added in Phases 4 & 5.
             ERR(CopyWorldWithOrigin(inputWorld, outputWorld, pixelFormat));
         }
     }
@@ -158,6 +217,21 @@ PF_Err HandleRender(PF_InData* inData, PF_OutData* outData, PF_ParamDef* params[
     {
         return err;
     }
+
+    const Bounds2D clipBounds = {
+        static_cast<double>(output->origin_x),
+        static_cast<double>(output->origin_y),
+        static_cast<double>(output->origin_x + output->width),
+        static_cast<double>(output->origin_y + output->height)
+    };
+    const GeometryOutput renderGeom = GeometryEngine::Evaluate(
+        BuildGeometryInput(
+            inData,
+            evalParams,
+            clipBounds,
+            static_cast<double>(output->origin_x),
+            static_cast<double>(output->origin_y)));
+    (void)renderGeom;
 
     const PF_PixelFormat format = PF_WORLD_IS_DEEP(output)
         ? PF_PixelFormat_ARGB64

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Griddy VERSION 0.1.0 LANGUAGES C CXX)
+project(Griddy VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -74,6 +74,12 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/Parameters/ParameterSetup.cpp
     Source/Parameters/ParameterEvaluation.h
     Source/Parameters/ParameterEvaluation.cpp
+    Source/Geometry/Vec2.h
+    Source/Geometry/Rectangle.h
+    Source/Geometry/Transformations.h
+    Source/Geometry/CoordinateMapping.h
+    Source/Geometry/GeometryEngine.h
+    Source/Geometry/GeometryEngine.cpp
     Source/Utilities/PixelFormatUtils.h
     "${AE_SDK_UTIL}/Smart_Utils.cpp"
     "${PIPL_RC}"
@@ -125,3 +131,18 @@ set_source_files_properties("${AE_SDK_UTIL}/Smart_Utils.cpp" PROPERTIES
 # Unit Tests (Phase 3+)
 # ---------------------------------------------------------------------------
 enable_testing()
+
+add_executable(GriddyGeometryTests
+    Tests/GeometryTests.cpp
+    Source/Geometry/GeometryEngine.cpp
+)
+target_include_directories(GriddyGeometryTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+)
+target_compile_options(GriddyGeometryTests PRIVATE
+    /W4
+    /WX
+    /permissive-
+    /Zc:__cplusplus
+)
+add_test(NAME GeometryTests COMMAND GriddyGeometryTests)
