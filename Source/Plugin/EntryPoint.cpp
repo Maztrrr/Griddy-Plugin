@@ -6,6 +6,7 @@
 #include "Geometry/GeometryEngine.h"
 #include "Blur/BlurInterface.h"
 #include "CPU/CPURenderer.h"
+#include "GPU/GPUManager.h"
 #include "UI/CustomOverlayUI.h"
 #include "Utilities/PixelFormatUtils.h"
 
@@ -154,6 +155,12 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
 
     if (!err)
     {
+        if (state->params.gpuEnabled &&
+            GPUManager::IsDeviceReady(extra->input->what_gpu, extra->input->gpu_data))
+        {
+            extra->output->flags |= PF_RenderOutputFlag_GPU_RENDER_POSSIBLE;
+        }
+
         state->hasInputPixels = !IsEmptyRect(&inResult.result_rect);
 
         if (state->params.cornerPointsEnabled)
@@ -218,7 +225,7 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
     return err;
 }
 
-PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderExtra* extra)
+PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderExtra* extra, bool isGPU)
 {
     if (!extra || !extra->input || !extra->cb)
     {
@@ -280,15 +287,31 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
             renderGeom.mapping.bufferOriginX = static_cast<double>(outputWorld->origin_x);
             renderGeom.mapping.bufferOriginY = static_cast<double>(outputWorld->origin_y);
 
-            ERR(CPURenderer::Render(
-                inData,
-                outData,
-                state->params,
-                renderGeom,
-                inputWorld,
-                iconWorld,
-                outputWorld,
-                pixelFormat));
+            if (isGPU)
+            {
+                ERR(GPUManager::RenderGPU(
+                    inData,
+                    outData,
+                    state->params,
+                    renderGeom,
+                    inputWorld,
+                    iconWorld,
+                    outputWorld,
+                    pixelFormat,
+                    extra));
+            }
+            else
+            {
+                ERR(CPURenderer::Render(
+                    inData,
+                    outData,
+                    state->params,
+                    renderGeom,
+                    inputWorld,
+                    iconWorld,
+                    outputWorld,
+                    pixelFormat));
+            }
         }
     }
 
@@ -421,6 +444,20 @@ DllExport PF_Err EffectMain(
                 reinterpret_cast<PF_EventExtra*>(extra));
             break;
 
+        case PF_Cmd_GPU_DEVICE_SETUP:
+            err = Griddy::GPUManager::DeviceSetup(
+                in_data,
+                out_data,
+                reinterpret_cast<PF_GPUDeviceSetupExtra*>(extra));
+            break;
+
+        case PF_Cmd_GPU_DEVICE_SETDOWN:
+            err = Griddy::GPUManager::DeviceSetdown(
+                in_data,
+                out_data,
+                reinterpret_cast<PF_GPUDeviceSetdownExtra*>(extra));
+            break;
+
         case PF_Cmd_SMART_PRE_RENDER:
             err = Griddy::HandlePreRender(
                 in_data,
@@ -432,7 +469,16 @@ DllExport PF_Err EffectMain(
             err = Griddy::HandleSmartRender(
                 in_data,
                 out_data,
-                reinterpret_cast<PF_SmartRenderExtra*>(extra));
+                reinterpret_cast<PF_SmartRenderExtra*>(extra),
+                false);
+            break;
+
+        case PF_Cmd_SMART_RENDER_GPU:
+            err = Griddy::HandleSmartRender(
+                in_data,
+                out_data,
+                reinterpret_cast<PF_SmartRenderExtra*>(extra),
+                true);
             break;
 
         case PF_Cmd_RENDER:

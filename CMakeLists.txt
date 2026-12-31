@@ -1,10 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Griddy VERSION 0.4.2 LANGUAGES C CXX)
+set(CMAKE_CUDA_ARCHITECTURES "75;86;89" CACHE STRING "CUDA SM architectures")
+
+project(Griddy VERSION 0.5.0 LANGUAGES C CXX CUDA)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 if(NOT WIN32)
     message(FATAL_ERROR "Griddy currently targets Windows x64 only.")
@@ -24,6 +29,18 @@ endif()
 
 if(NOT EXISTS "${PIPL_TOOL}")
     message(FATAL_ERROR "PiPLTool.exe not found at ${PIPL_TOOL}.")
+endif()
+
+# CUDA & OpenCL SDKs
+find_package(CUDAToolkit REQUIRED)
+
+set(OPENCL_SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/OpenCL-SDK-v2026.12.21-Win-x64" CACHE PATH "Path to OpenCL SDK")
+if(EXISTS "${OPENCL_SDK_ROOT}/include/CL/cl.h" AND EXISTS "${OPENCL_SDK_ROOT}/lib/OpenCL.lib")
+    set(GRIDDY_OPENCL_INCLUDE_DIR "${OPENCL_SDK_ROOT}/include")
+    set(GRIDDY_OPENCL_LIBRARY "${OPENCL_SDK_ROOT}/lib/OpenCL.lib")
+else()
+    set(GRIDDY_OPENCL_INCLUDE_DIR "${CUDAToolkit_INCLUDE_DIRS}")
+    find_library(GRIDDY_OPENCL_LIBRARY NAMES OpenCL PATHS "${CUDAToolkit_LIBRARY_DIR}" REQUIRED)
 endif()
 
 # Optional install directory (e.g. AE Plug-ins folder)
@@ -92,6 +109,16 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/Blur/CPUBlur.cpp
     Source/CPU/CPURenderer.h
     Source/CPU/CPURenderer.cpp
+    Source/GPU/GPUBackendInterface.h
+    Source/GPU/GPUCapabilities.h
+    Source/GPU/GPUCapabilities.cpp
+    Source/GPU/GPUManager.h
+    Source/GPU/GPUManager.cpp
+    Source/GPU/GPURenderParams.h
+    Source/GPU/GPUResourceManager.h
+    Source/GPU/GPUResourceManager.cpp
+    Source/GPU/GriddyKernel.cl.h
+    Source/GPU/GriddyKernel.cu
     Source/UI/CustomOverlayUI.h
     Source/UI/CustomOverlayUI.cpp
     Source/Utilities/PixelFormatUtils.h
@@ -105,6 +132,7 @@ set_target_properties(Griddy PROPERTIES
     OUTPUT_NAME "Griddy"
     SUFFIX ".aex"
     PREFIX ""
+    CUDA_SEPARABLE_COMPILATION OFF
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${AE_PLUGIN_OUTPUT_DIR}/Debug"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${AE_PLUGIN_OUTPUT_DIR}/Release"
     RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${AE_PLUGIN_OUTPUT_DIR}/RelWithDebInfo"
@@ -117,6 +145,7 @@ target_include_directories(Griddy PRIVATE
     "${AE_SDK_HEADERS}/Win"
     "${AE_SDK_RESOURCES}"
     "${AE_SDK_UTIL}"
+    "${GRIDDY_OPENCL_INCLUDE_DIR}"
 )
 
 target_compile_definitions(Griddy PRIVATE
@@ -129,11 +158,18 @@ target_compile_definitions(Griddy PRIVATE
 )
 
 target_compile_options(Griddy PRIVATE
-    /W4
-    /WX
-    /MP
-    /permissive-
-    /Zc:__cplusplus
+    $<$<COMPILE_LANGUAGE:CXX>:/W4 /WX /MP /permissive- /Zc:__cplusplus>
+    $<$<COMPILE_LANGUAGE:CUDA>:-use_fast_math>
+)
+
+target_link_libraries(Griddy PRIVATE
+    CUDA::cudart_static
+    "${GRIDDY_OPENCL_LIBRARY}"
+    delayimp.lib
+)
+
+target_link_options(Griddy PRIVATE
+    "/DELAYLOAD:OpenCL.dll"
 )
 
 # Suppress warnings from third-party Adobe SDK headers when compiling with /W4 /WX
@@ -142,7 +178,7 @@ set_source_files_properties("${AE_SDK_UTIL}/Smart_Utils.cpp" PROPERTIES
 )
 
 # ---------------------------------------------------------------------------
-# Unit Tests (Phase 3+)
+# Unit Tests
 # ---------------------------------------------------------------------------
 enable_testing()
 
@@ -197,3 +233,41 @@ target_compile_options(GriddyPixelProcessorTests PRIVATE
     /Zc:__cplusplus
 )
 add_test(NAME PixelProcessorTests COMMAND GriddyPixelProcessorTests)
+
+add_executable(GriddyGPUTests
+    Tests/GPUTests.cpp
+    Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/CornerIconRenderer.cpp
+    Source/Rendering/GridRenderer.cpp
+    Source/Rendering/PixelProcessor.cpp
+    Source/Blur/CPUBlur.cpp
+    Source/GPU/GPUCapabilities.cpp
+    Source/GPU/GriddyKernel.cu
+)
+target_include_directories(GriddyGPUTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+    "${AE_SDK_HEADERS}"
+    "${AE_SDK_HEADERS}/SP"
+    "${AE_SDK_HEADERS}/Win"
+    "${GRIDDY_OPENCL_INCLUDE_DIR}"
+)
+target_compile_definitions(GriddyGPUTests PRIVATE
+    MSWindows
+    WIN32
+    _WINDOWS
+    NOMINMAX
+    WIN32_LEAN_AND_MEAN
+)
+target_compile_options(GriddyGPUTests PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:/W4 /WX /permissive- /Zc:__cplusplus>
+    $<$<COMPILE_LANGUAGE:CUDA>:-use_fast_math>
+)
+target_link_libraries(GriddyGPUTests PRIVATE
+    CUDA::cudart_static
+    "${GRIDDY_OPENCL_LIBRARY}"
+    delayimp.lib
+)
+target_link_options(GriddyGPUTests PRIVATE
+    "/DELAYLOAD:OpenCL.dll"
+)
+add_test(NAME GPUTests COMMAND GriddyGPUTests)
