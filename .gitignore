@@ -1,0 +1,47 @@
+# External SDKs (not redistributed in repository)
+AfterEffectsSDK/
+boost_1_93_0/
+OpenCL-SDK-v2026.12.21-Win-x64/
+
+# CMake / Build outputs
+Build/
+build/
+out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# Visual Studio / MSVC artifacts
+.vs/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.filters
+x64/
+Debug/
+Release/
+*.aex
+*.dll
+*.exe
+*.pdb
+*.obj
+*.lib
+*.exp
+*.ilk
+*.pch
+*.idb
+*.tlog
+*.log
+*.lastbuildstate
+
+# PiPL intermediate files
+*.rr
+*.rrc
+Resources/*PiPL.rc
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
