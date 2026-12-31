@@ -4,11 +4,11 @@
 #include "Rendering/GridRenderer.h"
 #include "Rendering/MaskGenerator.h"
 #include "Utilities/PixelFormatUtils.h"
+#include "Utilities/ThreadPool.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <thread>
 #include <vector>
 
 namespace Griddy
@@ -42,35 +42,7 @@ inline double ComputePhysicalAAWidth(const CoordinateMapping& mapping)
 template <typename Fn>
 void ParallelForRows(int height, Fn fn)
 {
-    if (height <= 0)
-    {
-        return;
-    }
-    const unsigned hw = std::thread::hardware_concurrency();
-    const int numThreads = std::min(height, std::max(1, static_cast<int>(hw == 0 ? 4 : hw)));
-    if (numThreads <= 1 || height < 32)
-    {
-        fn(0, height);
-        return;
-    }
-
-    std::vector<std::thread> workers;
-    workers.reserve(static_cast<size_t>(numThreads - 1));
-    const int chunk = (height + numThreads - 1) / numThreads;
-    for (int t = 1; t < numThreads; ++t)
-    {
-        const int y0 = t * chunk;
-        const int y1 = std::min(height, y0 + chunk);
-        if (y0 < y1)
-        {
-            workers.emplace_back(fn, y0, y1);
-        }
-    }
-    fn(0, std::min(height, chunk));
-    for (auto& w : workers)
-    {
-        w.join();
-    }
+    ThreadPool::Instance().ParallelFor(height, 32, fn);
 }
 
 struct CompositeParams
@@ -404,7 +376,6 @@ PF_Err PixelProcessor::RenderWorld(
     }
 
     const bool hasSrc = (src != nullptr && src->data != nullptr && src->width > 0 && src->height > 0);
-    std::vector<float> blurIn;
     std::vector<float> blurOut;
     std::vector<float> blurScratch;
 
@@ -417,7 +388,7 @@ PF_Err PixelProcessor::RenderWorld(
         switch (pixelFormat)
         {
         case PF_PixelFormat_ARGB32:
-            UnpackWorldToFloat4<PF_Pixel8>(src, blurIn, [](const PF_Pixel8& p, float& a, float& r, float& g, float& b) {
+            UnpackWorldToFloat4<PF_Pixel8>(src, blurOut, [](const PF_Pixel8& p, float& a, float& r, float& g, float& b) {
                 constexpr float inv255 = 1.0f / 255.0f;
                 a = static_cast<float>(p.alpha) * inv255;
                 r = static_cast<float>(p.red) * inv255;
@@ -427,7 +398,7 @@ PF_Err PixelProcessor::RenderWorld(
             break;
 
         case PF_PixelFormat_ARGB64:
-            UnpackWorldToFloat4<PF_Pixel16>(src, blurIn, [](const PF_Pixel16& p, float& a, float& r, float& g, float& b) {
+            UnpackWorldToFloat4<PF_Pixel16>(src, blurOut, [](const PF_Pixel16& p, float& a, float& r, float& g, float& b) {
                 constexpr float inv16 = 1.0f / static_cast<float>(PF_MAX_CHAN16);
                 a = static_cast<float>(p.alpha) * inv16;
                 r = static_cast<float>(p.red) * inv16;
@@ -437,7 +408,7 @@ PF_Err PixelProcessor::RenderWorld(
             break;
 
         case PF_PixelFormat_ARGB128:
-            UnpackWorldToFloat4<PF_PixelFloat>(src, blurIn, [](const PF_PixelFloat& p, float& a, float& r, float& g, float& b) {
+            UnpackWorldToFloat4<PF_PixelFloat>(src, blurOut, [](const PF_PixelFloat& p, float& a, float& r, float& g, float& b) {
                 a = p.alpha;
                 r = p.red;
                 g = p.green;
@@ -449,10 +420,9 @@ PF_Err PixelProcessor::RenderWorld(
             return PF_Err_BAD_CALLBACK_PARAM;
         }
 
-        blurOut.resize(blurIn.size());
-        blurScratch.resize(blurIn.size());
+        blurScratch.resize(blurOut.size());
         CPUBlur::GaussianBlurFloat4(
-            blurIn.data(),
+            blurOut.data(),
             blurOut.data(),
             blurScratch.data(),
             src->width,

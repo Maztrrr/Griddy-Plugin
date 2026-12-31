@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 set(CMAKE_CUDA_ARCHITECTURES "75;86;89" CACHE STRING "CUDA SM architectures")
 
-project(Griddy VERSION 0.5.1 LANGUAGES C CXX CUDA)
+project(Griddy VERSION 1.0.0 LANGUAGES C CXX CUDA)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -122,6 +122,7 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/UI/CustomOverlayUI.h
     Source/UI/CustomOverlayUI.cpp
     Source/Utilities/PixelFormatUtils.h
+    Source/Utilities/ThreadPool.h
     "${AE_SDK_UTIL}/Smart_Utils.cpp"
     "${PIPL_RC}"
 )
@@ -271,3 +272,40 @@ target_link_options(GriddyGPUTests PRIVATE
     "/DELAYLOAD:OpenCL.dll"
 )
 add_test(NAME GPUTests COMMAND GriddyGPUTests)
+
+add_executable(GriddyBenchmarks
+    Tests/BenchmarkTests.cpp
+    Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/CornerIconRenderer.cpp
+    Source/Rendering/GridRenderer.cpp
+    Source/Rendering/PixelProcessor.cpp
+    Source/Blur/CPUBlur.cpp
+    Source/GPU/GPUCapabilities.cpp
+    Source/GPU/GriddyKernel.cu
+)
+target_include_directories(GriddyBenchmarks PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+    "${AE_SDK_HEADERS}"
+    "${AE_SDK_HEADERS}/SP"
+    "${AE_SDK_HEADERS}/Win"
+    "${GRIDDY_OPENCL_INCLUDE_DIR}"
+)
+target_compile_definitions(GriddyBenchmarks PRIVATE
+    MSWindows
+    WIN32
+    _WINDOWS
+    NOMINMAX
+    WIN32_LEAN_AND_MEAN
+)
+target_compile_options(GriddyBenchmarks PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:/W4 /WX /permissive- /Zc:__cplusplus>
+    $<$<COMPILE_LANGUAGE:CUDA>:-use_fast_math>
+)
+target_link_libraries(GriddyBenchmarks PRIVATE
+    CUDA::cudart_static
+    "${GRIDDY_OPENCL_LIBRARY}"
+    delayimp.lib
+)
+target_link_options(GriddyBenchmarks PRIVATE
+    "/DELAYLOAD:OpenCL.dll"
+)

@@ -1,21 +1,21 @@
 #pragma once
 
-// Griddy semantic version (0.5.1 - Category updated to Maztrae)
+// Griddy semantic version (1.0.0 - Production Release)
 #define GRIDDY_NAME             "Griddy"
 #define GRIDDY_MATCH_NAME       "MAZT Griddy"
 #define GRIDDY_CATEGORY         "Maztrae"
 #define GRIDDY_SUPPORT_URL      "https://github.com/Maztrrr/Griddy-Plugin"
 #define GRIDDY_DESCRIPTION      "Procedural focus grid, directional blur, and matte fill."
 
-#define GRIDDY_MAJOR_VERSION    0
-#define GRIDDY_MINOR_VERSION    5
-#define GRIDDY_BUG_VERSION      1
-#define GRIDDY_STAGE_VERSION    0   // PF_Stage_DEVELOP
+#define GRIDDY_MAJOR_VERSION    1
+#define GRIDDY_MINOR_VERSION    0
+#define GRIDDY_BUG_VERSION      0
+#define GRIDDY_STAGE_VERSION    3   // PF_Stage_RELEASE
 #define GRIDDY_BUILD_VERSION    1
 
 // Must equal PF_VERSION(MAJOR, MINOR, BUG, STAGE, BUILD):
-// (0 << 19) | (5 << 15) | (1 << 11) | (0 << 9) | 1 = 165889
-#define GRIDDY_PIPL_VERSION     165889
+// (1 << 19) | (0 << 15) | (0 << 11) | (3 << 9) | 1 = 525825
+#define GRIDDY_PIPL_VERSION     525825
 
 // Target minimum AE spec: AE 2020 (17.0) = 13.18
 #define GRIDDY_MIN_SPEC_MAJOR   13

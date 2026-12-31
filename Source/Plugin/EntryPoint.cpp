@@ -9,6 +9,7 @@
 #include "GPU/GPUManager.h"
 #include "UI/CustomOverlayUI.h"
 #include "Utilities/PixelFormatUtils.h"
+#include "Utilities/ThreadPool.h"
 
 #include <algorithm>
 
@@ -88,16 +89,27 @@ PF_Err HandleAbout(PF_InData* in_data, PF_OutData* outData)
 
 PF_Err HandleGlobalSetup(PF_InData* /*inData*/, PF_OutData* outData)
 {
-    outData->my_version = PF_VERSION(
+    constexpr PFVersionInfo expectedVersion = PF_VERSION(
         GRIDDY_MAJOR_VERSION,
         GRIDDY_MINOR_VERSION,
         GRIDDY_BUG_VERSION,
         GRIDDY_STAGE_VERSION,
         GRIDDY_BUILD_VERSION);
+    static_assert(expectedVersion == GRIDDY_PIPL_VERSION, "GRIDDY_PIPL_VERSION must match PF_VERSION(...)");
+
+    outData->my_version = expectedVersion;
 
     outData->out_flags = GRIDDY_OUT_FLAGS;
     outData->out_flags2 = GRIDDY_OUT_FLAGS2;
 
+    ThreadPool::Instance().Initialize();
+
+    return PF_Err_NONE;
+}
+
+PF_Err HandleGlobalSetdown(PF_InData* /*inData*/, PF_OutData* /*outData*/)
+{
+    ThreadPool::Instance().Shutdown();
     return PF_Err_NONE;
 }
 
@@ -425,6 +437,10 @@ DllExport PF_Err EffectMain(
 
         case PF_Cmd_GLOBAL_SETUP:
             err = Griddy::HandleGlobalSetup(in_data, out_data);
+            break;
+
+        case PF_Cmd_GLOBAL_SETDOWN:
+            err = Griddy::HandleGlobalSetdown(in_data, out_data);
             break;
 
         case PF_Cmd_PARAMS_SETUP:

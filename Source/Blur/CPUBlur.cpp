@@ -1,9 +1,9 @@
 #include "Blur/CPUBlur.h"
 #include "Blur/BlurInterface.h"
+#include "Utilities/ThreadPool.h"
 
 #include <algorithm>
 #include <cstring>
-#include <thread>
 #include <vector>
 
 namespace Griddy
@@ -152,39 +152,7 @@ void BoxBlurVerticalSlice(
 template <typename Fn>
 void ParallelForRange(int count, Fn fn)
 {
-    if (count <= 0)
-    {
-        return;
-    }
-
-    const unsigned hwThreads = std::thread::hardware_concurrency();
-    const int numThreads = std::min(count, std::max(1, static_cast<int>(hwThreads == 0 ? 4 : hwThreads)));
-
-    if (numThreads <= 1 || count < 32)
-    {
-        fn(0, count);
-        return;
-    }
-
-    std::vector<std::thread> workers;
-    workers.reserve(static_cast<size_t>(numThreads - 1));
-    const int chunkSize = (count + numThreads - 1) / numThreads;
-
-    for (int t = 1; t < numThreads; ++t)
-    {
-        const int begin = t * chunkSize;
-        const int end = std::min(count, begin + chunkSize);
-        if (begin < end)
-        {
-            workers.emplace_back(fn, begin, end);
-        }
-    }
-
-    fn(0, std::min(count, chunkSize));
-    for (auto& w : workers)
-    {
-        w.join();
-    }
+    ThreadPool::Instance().ParallelFor(count, 32, fn);
 }
 
 } // namespace
