@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Griddy VERSION 0.3.0 LANGUAGES C CXX)
+project(Griddy VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -82,6 +82,12 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/Geometry/GeometryEngine.cpp
     Source/Rendering/GridRenderer.h
     Source/Rendering/GridRenderer.cpp
+    Source/Rendering/MaskGenerator.h
+    Source/Rendering/PixelProcessor.h
+    Source/Rendering/PixelProcessor.cpp
+    Source/Blur/BlurInterface.h
+    Source/Blur/CPUBlur.h
+    Source/Blur/CPUBlur.cpp
     Source/CPU/CPURenderer.h
     Source/CPU/CPURenderer.cpp
     Source/Utilities/PixelFormatUtils.h
@@ -167,3 +173,22 @@ target_compile_options(GriddyGridTests PRIVATE
     /Zc:__cplusplus
 )
 add_test(NAME GridTests COMMAND GriddyGridTests)
+
+add_executable(GriddyPixelProcessorTests
+    Tests/PixelProcessorTests.cpp
+    Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/GridRenderer.cpp
+    Source/Rendering/PixelProcessor.cpp
+    Source/Blur/CPUBlur.cpp
+)
+target_include_directories(GriddyPixelProcessorTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+    "${AE_SDK_HEADERS}"
+)
+target_compile_options(GriddyPixelProcessorTests PRIVATE
+    /W4
+    /WX
+    /permissive-
+    /Zc:__cplusplus
+)
+add_test(NAME PixelProcessorTests COMMAND GriddyPixelProcessorTests)

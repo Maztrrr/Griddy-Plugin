@@ -1,6 +1,6 @@
 #pragma once
 
-// Griddy semantic version (0.3.0 - Phase 4 Grid Renderer)
+// Griddy semantic version (0.4.0 - Phase 5 CPU Pixel Processor)
 #define GRIDDY_NAME             "Griddy"
 #define GRIDDY_MATCH_NAME       "MAZT Griddy"
 #define GRIDDY_CATEGORY         "Stylize"
@@ -8,14 +8,14 @@
 #define GRIDDY_DESCRIPTION      "Procedural focus grid, directional blur, and matte fill."
 
 #define GRIDDY_MAJOR_VERSION    0
-#define GRIDDY_MINOR_VERSION    3
+#define GRIDDY_MINOR_VERSION    4
 #define GRIDDY_BUG_VERSION      0
 #define GRIDDY_STAGE_VERSION    0   // PF_Stage_DEVELOP
 #define GRIDDY_BUILD_VERSION    1
 
 // Must equal PF_VERSION(MAJOR, MINOR, BUG, STAGE, BUILD):
-// (0 << 19) | (3 << 15) | (0 << 11) | (0 << 9) | 1 = 98305
-#define GRIDDY_PIPL_VERSION     98305
+// (0 << 19) | (4 << 15) | (0 << 11) | (0 << 9) | 1 = 131073
+#define GRIDDY_PIPL_VERSION     131073
 
 // Target minimum AE spec: AE 2020 (17.0) = 13.18
 #define GRIDDY_MIN_SPEC_MAJOR   13

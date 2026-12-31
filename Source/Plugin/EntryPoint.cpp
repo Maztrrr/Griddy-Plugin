@@ -4,8 +4,11 @@
 #include "Parameters/ParameterSetup.h"
 #include "Parameters/ParameterEvaluation.h"
 #include "Geometry/GeometryEngine.h"
+#include "Blur/BlurInterface.h"
 #include "CPU/CPURenderer.h"
 #include "Utilities/PixelFormatUtils.h"
+
+#include <algorithm>
 
 #include "AE_EffectCB.h"
 #include "AE_EffectCBSuites.h"
@@ -116,8 +119,22 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
     }
 
     PF_RenderRequest req = extra->input->output_request;
-    req.preserve_rgb_of_zero_alpha = TRUE;
+    req.preserve_rgb_of_zero_alpha = FALSE;
     req.field = PF_Field_FRAME;
+
+    const double dsX = RationalToDouble(inData->downsample_x, 1.0);
+    const double dsY = RationalToDouble(inData->downsample_y, 1.0);
+    const double par = RationalToDouble(inData->pixel_aspect_ratio, 1.0);
+    const int marginX = ComputeBlurCheckoutMargin(state->params.blurAmount * (dsX / par));
+    const int marginY = ComputeBlurCheckoutMargin(state->params.blurAmount * dsY);
+
+    if (marginX > 0 || marginY > 0)
+    {
+        req.rect.left -= marginX;
+        req.rect.top -= marginY;
+        req.rect.right += marginX;
+        req.rect.bottom += marginY;
+    }
 
     PF_CheckoutResult inResult;
     AEFX_CLR_STRUCT(inResult);
@@ -136,7 +153,7 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
     {
         const PF_LRect& boundsRect = !IsEmptyRect(&inResult.max_result_rect)
             ? inResult.max_result_rect
-            : req.rect;
+            : extra->input->output_request.rect;
         const Bounds2D clipBounds = {
             static_cast<double>(boundsRect.left),
             static_cast<double>(boundsRect.top),
@@ -149,7 +166,19 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
         extra->output->pre_render_data = state;
         extra->output->delete_pre_render_data_func = DeletePreRenderData;
 
-        UnionLRect(&inResult.result_rect, &extra->output->result_rect);
+        // Output result_rect is the requested rect clipped to the layer's max bounds
+        PF_LRect outRect = extra->input->output_request.rect;
+        if (!IsEmptyRect(&inResult.max_result_rect))
+        {
+            outRect.left = std::max(outRect.left, inResult.max_result_rect.left);
+            outRect.top = std::max(outRect.top, inResult.max_result_rect.top);
+            outRect.right = std::min(outRect.right, inResult.max_result_rect.right);
+            outRect.bottom = std::min(outRect.bottom, inResult.max_result_rect.bottom);
+        }
+        if (!IsEmptyRect(&outRect))
+        {
+            UnionLRect(&outRect, &extra->output->result_rect);
+        }
         UnionLRect(&inResult.max_result_rect, &extra->output->max_result_rect);
     }
     else
