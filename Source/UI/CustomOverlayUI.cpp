@@ -1,7 +1,6 @@
 #include "UI/CustomOverlayUI.h"
 #include "Geometry/GeometryEngine.h"
 #include "Parameters/ParameterDefinitions.h"
-#include "Parameters/ParameterEvaluation.h"
 
 #include "AE_EffectCB.h"
 #include "AE_EffectSuites.h"
@@ -23,6 +22,16 @@ constexpr int kDragCornerBase = 1; // 1..4 => corner 0..3
 constexpr int kDragCenter = 5;
 constexpr double kHitRadiusPx = 11.0;
 
+struct UITransformParams
+{
+    double p1X = 0.0;
+    double p1Y = 0.0;
+    double p2X = 0.0;
+    double p2Y = 0.0;
+    double sizePercent = 100.0;
+    double rotationDegrees = 0.0;
+};
+
 double RationalToDoubleSafe(const PF_RationalScale& s, double fallback = 1.0)
 {
     if (s.den == 0)
@@ -33,13 +42,60 @@ double RationalToDoubleSafe(const PF_RationalScale& s, double fallback = 1.0)
     return (v > 1e-6) ? v : fallback;
 }
 
-GeometryOutput EvaluateGeomForUI(
+bool EvaluateGeomForUI(
     PF_InData* inData,
     PF_OutData* outData,
     PF_ParamDef* params[],
-    EvaluatedParams& outEval)
+    UITransformParams& outEval,
+    GeometryOutput& outGeom)
 {
-    EvaluateParamsFromArray(inData, outData, params, outEval);
+    if (!inData || !params ||
+        !params[PARAM_P1] || !params[PARAM_P2] ||
+        !params[PARAM_SIZE] || !params[PARAM_ROTATION])
+    {
+        return false;
+    }
+
+    AEFX_SuiteScoper<PF_PointParamSuite1, true> pointSuite(
+        inData, kPFPointParamSuite, kPFPointParamSuiteVersion1, outData);
+    AEFX_SuiteScoper<PF_AngleParamSuite1, true> angleSuite(
+        inData, kPFAngleParamSuite, kPFAngleParamSuiteVersion1, outData);
+
+    auto readPt = [&](const PF_ParamDef& def, double& x, double& y) {
+        if (pointSuite.get())
+        {
+            A_FloatPoint fp = {0.0, 0.0};
+            if (pointSuite->PF_GetFloatingPointValueFromPointDef(inData->effect_ref, &def, &fp) == PF_Err_NONE)
+            {
+                x = fp.x;
+                y = fp.y;
+                return;
+            }
+        }
+        x = static_cast<double>(def.u.td.x_value) / 65536.0;
+        y = static_cast<double>(def.u.td.y_value) / 65536.0;
+    };
+
+    readPt(*params[PARAM_P1], outEval.p1X, outEval.p1Y);
+    readPt(*params[PARAM_P2], outEval.p2X, outEval.p2Y);
+    outEval.sizePercent = params[PARAM_SIZE]->u.fs_d.value;
+
+    if (angleSuite.get())
+    {
+        A_FpLong fpAngle = 0.0;
+        if (angleSuite->PF_GetFloatingPointValueFromAngleDef(inData->effect_ref, params[PARAM_ROTATION], &fpAngle) == PF_Err_NONE)
+        {
+            outEval.rotationDegrees = fpAngle;
+        }
+        else
+        {
+            outEval.rotationDegrees = static_cast<double>(params[PARAM_ROTATION]->u.ad.value) / 65536.0;
+        }
+    }
+    else
+    {
+        outEval.rotationDegrees = static_cast<double>(params[PARAM_ROTATION]->u.ad.value) / 65536.0;
+    }
 
     GeometryInput gi;
     gi.p1Layer = {outEval.p1X, outEval.p1Y};
@@ -53,7 +109,8 @@ GeometryOutput EvaluateGeomForUI(
         RationalToDoubleSafe(inData->pixel_aspect_ratio, 1.0),
         0.0,
         0.0);
-    return GeometryEngine::Evaluate(gi);
+    outGeom = GeometryEngine::Evaluate(gi);
+    return true;
 }
 
 void LayerToFramePoint(
@@ -160,8 +217,12 @@ PF_Err HandleDraw(
         return PF_Err_NONE;
     }
 
-    EvaluatedParams evalParams;
-    const GeometryOutput geom = EvaluateGeomForUI(inData, outData, params, evalParams);
+    UITransformParams evalParams;
+    GeometryOutput geom;
+    if (!EvaluateGeomForUI(inData, outData, params, evalParams, geom))
+    {
+        return PF_Err_NONE;
+    }
 
     DRAWBOT_PointF32 frameCorners[4] = {};
     for (int i = 0; i < 4; ++i)
@@ -295,8 +356,12 @@ PF_Err HandleAdjustCursor(
         return PF_Err_NONE;
     }
 
-    EvaluatedParams evalParams;
-    const GeometryOutput geom = EvaluateGeomForUI(inData, outData, params, evalParams);
+    UITransformParams evalParams;
+    GeometryOutput geom;
+    if (!EvaluateGeomForUI(inData, outData, params, evalParams, geom))
+    {
+        return PF_Err_NONE;
+    }
     const int hit = HitTestHandles(inData, extra, geom, extra->u.adjust_cursor.screen_point);
     if (hit == kDragCenter)
     {
@@ -323,8 +388,12 @@ PF_Err HandleDoClick(
         return PF_Err_NONE;
     }
 
-    EvaluatedParams evalParams;
-    const GeometryOutput geom = EvaluateGeomForUI(inData, outData, params, evalParams);
+    UITransformParams evalParams;
+    GeometryOutput geom;
+    if (!EvaluateGeomForUI(inData, outData, params, evalParams, geom))
+    {
+        return PF_Err_NONE;
+    }
     const int hit = HitTestHandles(inData, extra, geom, extra->u.do_click.screen_point);
     if (hit == kDragNone)
     {
@@ -382,8 +451,12 @@ PF_Err HandleDrag(
         return PF_Err_NONE;
     }
 
-    EvaluatedParams evalParams;
-    const GeometryOutput geom = EvaluateGeomForUI(inData, outData, params, evalParams);
+    UITransformParams evalParams;
+    GeometryOutput geom;
+    if (!EvaluateGeomForUI(inData, outData, params, evalParams, geom))
+    {
+        return PF_Err_NONE;
+    }
     const Vec2 mouseLayer = FrameToLayerPoint(inData, extra, extra->u.do_click.screen_point);
 
     if (dragMode == kDragCenter)

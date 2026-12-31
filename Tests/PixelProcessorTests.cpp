@@ -262,20 +262,24 @@ void TestCornerIconsDefaultPlusAndCustomLayer()
     const auto geom = MakeGeom(W, H, {32.0, 32.0}, {96.0, 96.0});
     auto p = MakeBaseParams();
     p.linesEnabled = false;
-    p.lineSize = 4.0;
-    p.lineColor = {0.0, 1.0, 0.5, 1.0};
+    p.lineSize = 2.0;
+    p.lineColor = {1.0, 1.0, 1.0, 1.0};
     p.cornerPointsEnabled = true;
-    p.cornerSize = 20.0;
+    p.cornerSize = 40.0; // proportional barThick = 40 * 0.22 = 8.8 (halfBar = 4.4)
+    p.cornerColor = {0.0, 1.0, 0.5, 1.0};
 
-    // 1. Default '+' icon matches Line Color at corners
+    // 1. Default '+' icon uses cornerColor (NOT lineColor) and scales bar thickness with cornerSize
     Griddy::PixelProcessor::RenderFloat4Buffer(p, geom, src.data(), dst.data(), W, H, nullptr);
     // Corner 0 is at (32, 32); pixel (32, 32) center (32.5, 32.5) is inside the '+'
     const size_t cIdx = (32 * W + 32) * 4;
-    ExpectNear(dst[cIdx + 1], 0.0, 1e-4, "default + R matches lineColor");
-    ExpectNear(dst[cIdx + 2], 1.0, 1e-4, "default + G matches lineColor");
-    ExpectNear(dst[cIdx + 3], 0.5, 1e-4, "default + B matches lineColor");
-    // Pixel (32 + 7, 32 + 7) is in the diagonal quadrant outside the '+' arms -> black
-    const size_t diagIdx = (39 * W + 39) * 4;
+    ExpectNear(dst[cIdx + 1], 0.0, 1e-4, "default + R matches cornerColor");
+    ExpectNear(dst[cIdx + 2], 1.0, 1e-4, "default + G matches cornerColor");
+    ExpectNear(dst[cIdx + 3], 0.5, 1e-4, "default + B matches cornerColor");
+    // Pixel at (32, 35) is 3px off horizontal arm center -> inside 4.4px proportional halfBar!
+    const size_t thickIdx = (35 * W + 32) * 4;
+    ExpectNear(dst[thickIdx + 2], 1.0, 1e-4, "proportional + thickness scales with cornerSize");
+    // Pixel (32 + 12, 32 + 12) is in the diagonal quadrant outside the '+' arms -> black
+    const size_t diagIdx = (44 * W + 44) * 4;
     ExpectNear(dst[diagIdx + 2], 0.0, 1e-4, "outside + diagonal quadrant stays black");
 
     // 2. Custom icon buffer (solid red 8x8) stamps cleanly at all 4 corners

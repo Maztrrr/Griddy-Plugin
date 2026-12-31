@@ -129,6 +129,9 @@ PF_Err SetupParameters(PF_InData* inData, PF_OutData* outData)
         DISK_ID_CORNER_SIZE);
 
     AEFX_CLR_STRUCT(def);
+    PF_ADD_COLOR("Corner Color", 0, 0, 0, DISK_ID_CORNER_COLOR);
+
+    AEFX_CLR_STRUCT(def);
     PF_ADD_LAYER("Corner Icon", PF_LayerDefault_NONE, DISK_ID_CORNER_ICON);
 
     AEFX_CLR_STRUCT(def);

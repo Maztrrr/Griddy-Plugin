@@ -81,8 +81,10 @@ CornerIconSample EvaluateDefaultPlus(
     double aaWidthPhysical)
 {
     CornerIconSample out;
-    const double halfArm = 0.5 * std::max(1.0, params.cornerSize);
-    const double barThick = std::max(1.0, std::min(params.cornerSize * 0.45, params.lineSize > 0.1 ? params.lineSize : 2.0));
+    const double iconSize = std::max(1.0, params.cornerSize);
+    const double halfArm = 0.5 * iconSize;
+    // Scale bar thickness proportionally with Corner Size so the entire '+' scales uniformly
+    const double barThick = std::max(1.0, iconSize * 0.22);
     const double halfBar = 0.5 * barThick;
     const double outlineThick = params.outlineEnabled ? std::max(0.0, params.outlineThickness) : 0.0;
     const double maxReach = halfArm + outlineThick + aaWidthPhysical;
@@ -109,9 +111,9 @@ CornerIconSample EvaluateDefaultPlus(
     const double outlineCov = std::max(0.0, outerCov - fillCov);
 
     out.a = outerCov;
-    out.r = params.lineColor.r * fillCov + params.outlineColor.r * outlineCov;
-    out.g = params.lineColor.g * fillCov + params.outlineColor.g * outlineCov;
-    out.b = params.lineColor.b * fillCov + params.outlineColor.b * outlineCov;
+    out.r = params.cornerColor.r * fillCov + params.outlineColor.r * outlineCov;
+    out.g = params.cornerColor.g * fillCov + params.outlineColor.g * outlineCov;
+    out.b = params.cornerColor.b * fillCov + params.outlineColor.b * outlineCov;
     return out;
 }
 

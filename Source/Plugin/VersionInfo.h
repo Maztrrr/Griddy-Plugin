@@ -1,6 +1,6 @@
 #pragma once
 
-// Griddy semantic version (0.4.1 - Custom Overlay UI & Corner Point Icons)
+// Griddy semantic version (0.4.2 - Corner Color, Proportional Plus Size, Adjustment Layer Fix)
 #define GRIDDY_NAME             "Griddy"
 #define GRIDDY_MATCH_NAME       "MAZT Griddy"
 #define GRIDDY_CATEGORY         "Stylize"
@@ -9,13 +9,13 @@
 
 #define GRIDDY_MAJOR_VERSION    0
 #define GRIDDY_MINOR_VERSION    4
-#define GRIDDY_BUG_VERSION      1
+#define GRIDDY_BUG_VERSION      2
 #define GRIDDY_STAGE_VERSION    0   // PF_Stage_DEVELOP
 #define GRIDDY_BUILD_VERSION    1
 
 // Must equal PF_VERSION(MAJOR, MINOR, BUG, STAGE, BUILD):
-// (0 << 19) | (4 << 15) | (1 << 11) | (0 << 9) | 1 = 133121
-#define GRIDDY_PIPL_VERSION     133121
+// (0 << 19) | (4 << 15) | (2 << 11) | (0 << 9) | 1 = 135169
+#define GRIDDY_PIPL_VERSION     135169
 
 // Target minimum AE spec: AE 2020 (17.0) = 13.18
 #define GRIDDY_MIN_SPEC_MAJOR   13

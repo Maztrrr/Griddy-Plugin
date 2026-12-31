@@ -31,6 +31,8 @@ struct RenderState
 {
     EvaluatedParams params;
     GeometryOutput geometry;
+    bool hasInputPixels = false;
+    bool hasCustomIconPixels = false;
 };
 
 void DeletePreRenderData(void* preRenderDataPV)
@@ -152,6 +154,8 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
 
     if (!err)
     {
+        state->hasInputPixels = !IsEmptyRect(&inResult.result_rect);
+
         if (state->params.cornerPointsEnabled)
         {
             PF_RenderRequest iconReq = extra->input->output_request;
@@ -161,16 +165,19 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
 
             PF_CheckoutResult iconResult;
             AEFX_CLR_STRUCT(iconResult);
-            // Secondary layer checkout; if <None>, AE leaves result_rect empty and checkout_layer_pixels returns null
-            (void)extra->cb->checkout_layer(
-                inData->effect_ref,
-                PARAM_CORNER_ICON,
-                PARAM_CORNER_ICON,
-                &iconReq,
-                inData->current_time,
-                inData->time_step,
-                inData->time_scale,
-                &iconResult);
+            // Secondary layer checkout; if <None>, result_rect remains empty
+            if (extra->cb->checkout_layer(
+                    inData->effect_ref,
+                    PARAM_CORNER_ICON,
+                    PARAM_CORNER_ICON,
+                    &iconReq,
+                    inData->current_time,
+                    inData->time_step,
+                    inData->time_scale,
+                    &iconResult) == PF_Err_NONE)
+            {
+                state->hasCustomIconPixels = !IsEmptyRect(&iconResult.result_rect);
+            }
         }
 
         const PF_LRect& boundsRect = !IsEmptyRect(&inResult.max_result_rect)
@@ -230,12 +237,33 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
     PF_EffectWorld* inputWorld = nullptr;
     PF_EffectWorld* iconWorld = nullptr;
     PF_EffectWorld* outputWorld = nullptr;
+    bool checkedOutInput = false;
+    bool checkedOutIcon = false;
 
-    ERR(extra->cb->checkout_layer_pixels(inData->effect_ref, PARAM_INPUT, &inputWorld));
-    if (!err && state->params.cornerPointsEnabled)
+    if (state->hasInputPixels)
     {
-        (void)extra->cb->checkout_layer_pixels(inData->effect_ref, PARAM_CORNER_ICON, &iconWorld);
+        if (extra->cb->checkout_layer_pixels(inData->effect_ref, PARAM_INPUT, &inputWorld) == PF_Err_NONE)
+        {
+            checkedOutInput = true;
+        }
+        else
+        {
+            inputWorld = nullptr;
+        }
     }
+
+    if (state->hasCustomIconPixels)
+    {
+        if (extra->cb->checkout_layer_pixels(inData->effect_ref, PARAM_CORNER_ICON, &iconWorld) == PF_Err_NONE)
+        {
+            checkedOutIcon = true;
+        }
+        else
+        {
+            iconWorld = nullptr;
+        }
+    }
+
     ERR(extra->cb->checkout_output(inData->effect_ref, &outputWorld));
 
     if (!err && outputWorld)
@@ -264,11 +292,14 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
         }
     }
 
-    if (iconWorld)
+    if (checkedOutIcon)
     {
         ERR2(extra->cb->checkin_layer_pixels(inData->effect_ref, PARAM_CORNER_ICON));
     }
-    ERR2(extra->cb->checkin_layer_pixels(inData->effect_ref, PARAM_INPUT));
+    if (checkedOutInput)
+    {
+        ERR2(extra->cb->checkin_layer_pixels(inData->effect_ref, PARAM_INPUT));
+    }
     return err;
 }
 
