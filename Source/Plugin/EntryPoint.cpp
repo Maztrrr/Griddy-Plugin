@@ -4,6 +4,7 @@
 #include "Parameters/ParameterSetup.h"
 #include "Parameters/ParameterEvaluation.h"
 #include "Geometry/GeometryEngine.h"
+#include "CPU/CPURenderer.h"
 #include "Utilities/PixelFormatUtils.h"
 
 #include "AE_EffectCB.h"
@@ -195,8 +196,14 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
             renderGeom.mapping.bufferOriginX = static_cast<double>(outputWorld->origin_x);
             renderGeom.mapping.bufferOriginY = static_cast<double>(outputWorld->origin_y);
 
-            // Phase 3 milestone: GeometryEngine evaluated; pixel/grid rendering added in Phases 4 & 5.
-            ERR(CopyWorldWithOrigin(inputWorld, outputWorld, pixelFormat));
+            ERR(CPURenderer::Render(
+                inData,
+                outData,
+                state->params,
+                renderGeom,
+                inputWorld,
+                outputWorld,
+                pixelFormat));
         }
     }
 
@@ -231,13 +238,19 @@ PF_Err HandleRender(PF_InData* inData, PF_OutData* outData, PF_ParamDef* params[
             clipBounds,
             static_cast<double>(output->origin_x),
             static_cast<double>(output->origin_y)));
-    (void)renderGeom;
 
     const PF_PixelFormat format = PF_WORLD_IS_DEEP(output)
         ? PF_PixelFormat_ARGB64
         : PF_PixelFormat_ARGB32;
 
-    return CopyWorldWithOrigin(&params[PARAM_INPUT]->u.ld, output, format);
+    return CPURenderer::Render(
+        inData,
+        outData,
+        evalParams,
+        renderGeom,
+        &params[PARAM_INPUT]->u.ld,
+        output,
+        format);
 }
 
 } // namespace

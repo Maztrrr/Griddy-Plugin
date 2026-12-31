@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Griddy VERSION 0.2.0 LANGUAGES C CXX)
+project(Griddy VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -80,6 +80,10 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/Geometry/CoordinateMapping.h
     Source/Geometry/GeometryEngine.h
     Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/GridRenderer.h
+    Source/Rendering/GridRenderer.cpp
+    Source/CPU/CPURenderer.h
+    Source/CPU/CPURenderer.cpp
     Source/Utilities/PixelFormatUtils.h
     "${AE_SDK_UTIL}/Smart_Utils.cpp"
     "${PIPL_RC}"
@@ -146,3 +150,20 @@ target_compile_options(GriddyGeometryTests PRIVATE
     /Zc:__cplusplus
 )
 add_test(NAME GeometryTests COMMAND GriddyGeometryTests)
+
+add_executable(GriddyGridTests
+    Tests/GridTests.cpp
+    Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/GridRenderer.cpp
+)
+target_include_directories(GriddyGridTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+    "${AE_SDK_HEADERS}"
+)
+target_compile_options(GriddyGridTests PRIVATE
+    /W4
+    /WX
+    /permissive-
+    /Zc:__cplusplus
+)
+add_test(NAME GridTests COMMAND GriddyGridTests)
