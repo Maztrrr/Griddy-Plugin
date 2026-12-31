@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Griddy VERSION 0.4.0 LANGUAGES C CXX)
+project(Griddy VERSION 0.4.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -80,6 +80,8 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/Geometry/CoordinateMapping.h
     Source/Geometry/GeometryEngine.h
     Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/CornerIconRenderer.h
+    Source/Rendering/CornerIconRenderer.cpp
     Source/Rendering/GridRenderer.h
     Source/Rendering/GridRenderer.cpp
     Source/Rendering/MaskGenerator.h
@@ -90,6 +92,8 @@ set(GRIDDY_PLUGIN_SOURCES
     Source/Blur/CPUBlur.cpp
     Source/CPU/CPURenderer.h
     Source/CPU/CPURenderer.cpp
+    Source/UI/CustomOverlayUI.h
+    Source/UI/CustomOverlayUI.cpp
     Source/Utilities/PixelFormatUtils.h
     "${AE_SDK_UTIL}/Smart_Utils.cpp"
     "${PIPL_RC}"
@@ -177,6 +181,7 @@ add_test(NAME GridTests COMMAND GriddyGridTests)
 add_executable(GriddyPixelProcessorTests
     Tests/PixelProcessorTests.cpp
     Source/Geometry/GeometryEngine.cpp
+    Source/Rendering/CornerIconRenderer.cpp
     Source/Rendering/GridRenderer.cpp
     Source/Rendering/PixelProcessor.cpp
     Source/Blur/CPUBlur.cpp

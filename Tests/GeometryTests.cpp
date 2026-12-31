@@ -250,6 +250,29 @@ void TestAnimatedInterpolation()
     ExpectTrue(crossed, "crossing state observed");
 }
 
+void TestInteractiveCornerDragInverse()
+{
+    const auto g = Griddy::GeometryEngine::Evaluate(MakeBaseInput({400.0, 300.0}, {800.0, 500.0}, 150.0, 35.0));
+    const Griddy::Vec2 anchor = g.cornersPhysical[2]; // BR stays anchored while dragging TL (0)
+    const Griddy::Vec2 targetTL = g.cornersPhysical[0] + Griddy::Vec2{40.0, -30.0};
+
+    Griddy::Vec2 newP1, newP2;
+    ExpectTrue(
+        Griddy::GeometryEngine::SolveP1P2FromCornerDrag(
+            0, targetTL, anchor, 150.0, 35.0, true, true, newP1, newP2),
+        "corner drag solve succeeds");
+
+    const auto gUpdated = Griddy::GeometryEngine::Evaluate(MakeBaseInput(newP1, newP2, 150.0, 35.0));
+    ExpectVec2Near(gUpdated.cornersPhysical[0], targetTL, 1e-6, "dragged TL tracks mouse exactly");
+    ExpectVec2Near(gUpdated.cornersPhysical[2], anchor, 1e-6, "opposite BR stays anchored");
+
+    // 0% scale must safely return false without NaN
+    ExpectTrue(
+        !Griddy::GeometryEngine::SolveP1P2FromCornerDrag(
+            0, targetTL, anchor, 0.0, 35.0, true, true, newP1, newP2),
+        "0% scale corner drag safely rejected");
+}
+
 } // namespace
 
 int main()
@@ -265,6 +288,7 @@ int main()
         TestGridLineClipping();
         TestDownsampleAndPixelAspectRatioInvariance();
         TestAnimatedInterpolation();
+        TestInteractiveCornerDragInverse();
 
         std::cout << "All Griddy GeometryEngine tests passed." << std::endl;
         return 0;

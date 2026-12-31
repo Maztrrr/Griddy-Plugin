@@ -249,6 +249,56 @@ void TestZeroAreaAndRotatedMask()
     ExpectNear(dst[(32 * W + 32) * 4 + 1], 0.2, 1e-5, "zero-area rect fills center too");
 }
 
+void TestCornerIconsDefaultPlusAndCustomLayer()
+{
+    const int W = 128, H = 128;
+    std::vector<float> src(W * H * 4, 0.0f);
+    for (int i = 0; i < W * H; ++i)
+    {
+        src[i * 4 + 0] = 1.0f; // opaque black
+    }
+    std::vector<float> dst(src.size(), 0.0f);
+
+    const auto geom = MakeGeom(W, H, {32.0, 32.0}, {96.0, 96.0});
+    auto p = MakeBaseParams();
+    p.linesEnabled = false;
+    p.lineSize = 4.0;
+    p.lineColor = {0.0, 1.0, 0.5, 1.0};
+    p.cornerPointsEnabled = true;
+    p.cornerSize = 20.0;
+
+    // 1. Default '+' icon matches Line Color at corners
+    Griddy::PixelProcessor::RenderFloat4Buffer(p, geom, src.data(), dst.data(), W, H, nullptr);
+    // Corner 0 is at (32, 32); pixel (32, 32) center (32.5, 32.5) is inside the '+'
+    const size_t cIdx = (32 * W + 32) * 4;
+    ExpectNear(dst[cIdx + 1], 0.0, 1e-4, "default + R matches lineColor");
+    ExpectNear(dst[cIdx + 2], 1.0, 1e-4, "default + G matches lineColor");
+    ExpectNear(dst[cIdx + 3], 0.5, 1e-4, "default + B matches lineColor");
+    // Pixel (32 + 7, 32 + 7) is in the diagonal quadrant outside the '+' arms -> black
+    const size_t diagIdx = (39 * W + 39) * 4;
+    ExpectNear(dst[diagIdx + 2], 0.0, 1e-4, "outside + diagonal quadrant stays black");
+
+    // 2. Custom icon buffer (solid red 8x8) stamps cleanly at all 4 corners
+    Griddy::CustomIconBuffer customIcon;
+    customIcon.width = 8;
+    customIcon.height = 8;
+    customIcon.argbFloat4.resize(8 * 8 * 4);
+    for (int i = 0; i < 64; ++i)
+    {
+        customIcon.argbFloat4[i * 4 + 0] = 1.0f;
+        customIcon.argbFloat4[i * 4 + 1] = 1.0f;
+        customIcon.argbFloat4[i * 4 + 2] = 0.0f;
+        customIcon.argbFloat4[i * 4 + 3] = 0.0f;
+    }
+
+    std::fill(dst.begin(), dst.end(), 0.0f);
+    Griddy::PixelProcessor::RenderFloat4Buffer(p, geom, src.data(), dst.data(), W, H, &customIcon);
+    // Bottom-right corner (96, 96) pixel (96, 96) center (96.5, 96.5) is red
+    const size_t brIdx = (96 * W + 96) * 4;
+    ExpectNear(dst[brIdx + 1], 1.0, 1e-4, "custom icon stamped at BR corner R");
+    ExpectNear(dst[brIdx + 2], 0.0, 1e-4, "custom icon stamped at BR corner G");
+}
+
 } // namespace
 
 int main()
@@ -261,6 +311,7 @@ int main()
         TestBlurAndFillSimultaneous();
         TestTransparentAlphaAndHDRPreservation();
         TestZeroAreaAndRotatedMask();
+        TestCornerIconsDefaultPlusAndCustomLayer();
 
         std::cout << "All Griddy PixelProcessor tests passed." << std::endl;
         return 0;

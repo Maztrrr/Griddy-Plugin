@@ -10,6 +10,7 @@ PF_Err CPURenderer::Render(
     const EvaluatedParams& params,
     const GeometryOutput& geom,
     const PF_EffectWorld* inputWorld,
+    const PF_EffectWorld* iconWorld,
     PF_EffectWorld* outputWorld,
     PF_PixelFormat pixelFormat)
 {
@@ -19,6 +20,7 @@ PF_Err CPURenderer::Render(
         params,
         geom,
         inputWorld,
+        iconWorld,
         outputWorld,
         pixelFormat);
 }

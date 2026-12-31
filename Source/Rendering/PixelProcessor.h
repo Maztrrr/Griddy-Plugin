@@ -5,6 +5,8 @@
 #include "Geometry/GeometryEngine.h"
 #include "Parameters/ParameterEvaluation.h"
 
+#include "Rendering/CornerIconRenderer.h"
+
 namespace Griddy
 {
 
@@ -17,6 +19,7 @@ public:
      *   2. Inside-only feathering & hard-edge masking
      *   3. Outside-region fill compositing (when Fill is enabled)
      *   4. Antialiased grid line + outline + taper compositing (when Lines is enabled)
+     *   5. Corner point icons (+ or custom layer) compositing (when Corner Points is enabled)
      */
     static PF_Err RenderWorld(
         PF_InData* inData,
@@ -24,6 +27,7 @@ public:
         const EvaluatedParams& params,
         const GeometryOutput& geom,
         const PF_EffectWorld* src,
+        const PF_EffectWorld* iconWorld,
         PF_EffectWorld* dst,
         PF_PixelFormat pixelFormat);
 
@@ -37,7 +41,8 @@ public:
         const float* srcARGB,
         float* dstARGB,
         int width,
-        int height);
+        int height,
+        const CustomIconBuffer* customIcon = nullptr);
 };
 
 } // namespace Griddy

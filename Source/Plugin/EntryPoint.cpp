@@ -6,6 +6,7 @@
 #include "Geometry/GeometryEngine.h"
 #include "Blur/BlurInterface.h"
 #include "CPU/CPURenderer.h"
+#include "UI/CustomOverlayUI.h"
 #include "Utilities/PixelFormatUtils.h"
 
 #include <algorithm>
@@ -151,6 +152,27 @@ PF_Err HandlePreRender(PF_InData* inData, PF_OutData* outData, PF_PreRenderExtra
 
     if (!err)
     {
+        if (state->params.cornerPointsEnabled)
+        {
+            PF_RenderRequest iconReq = extra->input->output_request;
+            iconReq.preserve_rgb_of_zero_alpha = FALSE;
+            iconReq.field = PF_Field_FRAME;
+            iconReq.rect = {0, 0, PF_MAX_WORLD_WIDTH, PF_MAX_WORLD_HEIGHT};
+
+            PF_CheckoutResult iconResult;
+            AEFX_CLR_STRUCT(iconResult);
+            // Secondary layer checkout; if <None>, AE leaves result_rect empty and checkout_layer_pixels returns null
+            (void)extra->cb->checkout_layer(
+                inData->effect_ref,
+                PARAM_CORNER_ICON,
+                PARAM_CORNER_ICON,
+                &iconReq,
+                inData->current_time,
+                inData->time_step,
+                inData->time_scale,
+                &iconResult);
+        }
+
         const PF_LRect& boundsRect = !IsEmptyRect(&inResult.max_result_rect)
             ? inResult.max_result_rect
             : extra->input->output_request.rect;
@@ -206,9 +228,14 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
     PF_Err err2 = PF_Err_NONE;
 
     PF_EffectWorld* inputWorld = nullptr;
+    PF_EffectWorld* iconWorld = nullptr;
     PF_EffectWorld* outputWorld = nullptr;
 
     ERR(extra->cb->checkout_layer_pixels(inData->effect_ref, PARAM_INPUT, &inputWorld));
+    if (!err && state->params.cornerPointsEnabled)
+    {
+        (void)extra->cb->checkout_layer_pixels(inData->effect_ref, PARAM_CORNER_ICON, &iconWorld);
+    }
     ERR(extra->cb->checkout_output(inData->effect_ref, &outputWorld));
 
     if (!err && outputWorld)
@@ -231,11 +258,16 @@ PF_Err HandleSmartRender(PF_InData* inData, PF_OutData* outData, PF_SmartRenderE
                 state->params,
                 renderGeom,
                 inputWorld,
+                iconWorld,
                 outputWorld,
                 pixelFormat));
         }
     }
 
+    if (iconWorld)
+    {
+        ERR2(extra->cb->checkin_layer_pixels(inData->effect_ref, PARAM_CORNER_ICON));
+    }
     ERR2(extra->cb->checkin_layer_pixels(inData->effect_ref, PARAM_INPUT));
     return err;
 }
@@ -272,14 +304,47 @@ PF_Err HandleRender(PF_InData* inData, PF_OutData* outData, PF_ParamDef* params[
         ? PF_PixelFormat_ARGB64
         : PF_PixelFormat_ARGB32;
 
-    return CPURenderer::Render(
+    PF_ParamDef iconParam{};
+    const PF_EffectWorld* iconWorld = nullptr;
+    bool checkedOutIcon = false;
+    if (evalParams.cornerPointsEnabled)
+    {
+        if (PF_CHECKOUT_PARAM(
+                inData,
+                PARAM_CORNER_ICON,
+                inData->current_time,
+                inData->time_step,
+                inData->time_scale,
+                &iconParam) == PF_Err_NONE)
+        {
+            checkedOutIcon = true;
+            if (iconParam.u.ld.data)
+            {
+                iconWorld = &iconParam.u.ld;
+            }
+        }
+    }
+
+    err = CPURenderer::Render(
         inData,
         outData,
         evalParams,
         renderGeom,
         &params[PARAM_INPUT]->u.ld,
+        iconWorld,
         output,
         format);
+
+    if (checkedOutIcon)
+    {
+        const PF_Err err2 = PF_CHECKIN_PARAM(inData, &iconParam);
+        if (!err)
+        {
+            err = err2;
+        }
+    }
+
+    return err;
 }
 
 } // namespace
@@ -310,6 +375,19 @@ DllExport PF_Err EffectMain(
 
         case PF_Cmd_PARAMS_SETUP:
             err = Griddy::SetupParameters(in_data, out_data);
+            if (err == PF_Err_NONE)
+            {
+                err = Griddy::CustomOverlayUI::Register(in_data);
+            }
+            break;
+
+        case PF_Cmd_EVENT:
+            err = Griddy::CustomOverlayUI::HandleEvent(
+                in_data,
+                out_data,
+                params,
+                output,
+                reinterpret_cast<PF_EventExtra*>(extra));
             break;
 
         case PF_Cmd_SMART_PRE_RENDER:

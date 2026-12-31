@@ -149,6 +149,12 @@ PF_Err EvaluateParamsAtPreRender(PF_InData* inData, PF_OutData* outData, Evaluat
     ERR(checkout(PARAM_TAPER_VALUE, def));
     if (!err) outParams.taperValuePercent = def.u.fs_d.value;
 
+    ERR(checkout(PARAM_CORNER_POINTS, def));
+    if (!err) outParams.cornerPointsEnabled = (def.u.bd.value != 0);
+
+    ERR(checkout(PARAM_CORNER_SIZE, def));
+    if (!err) outParams.cornerSize = def.u.fs_d.value;
+
     ERR(checkout(PARAM_BLURRR, def));
     if (!err) outParams.blurAmount = def.u.fs_d.value;
 
@@ -196,6 +202,8 @@ PF_Err EvaluateParamsFromArray(PF_InData* inData, PF_OutData* outData, PF_ParamD
 
     outParams.taperEnabled = (params[PARAM_TAPER]->u.bd.value != 0);
     outParams.taperValuePercent = params[PARAM_TAPER_VALUE]->u.fs_d.value;
+    outParams.cornerPointsEnabled = (params[PARAM_CORNER_POINTS]->u.bd.value != 0);
+    outParams.cornerSize = params[PARAM_CORNER_SIZE]->u.fs_d.value;
 
     outParams.blurAmount = params[PARAM_BLURRR]->u.fs_d.value;
     outParams.insideFeather = params[PARAM_INSIDE_FEATHER]->u.fs_d.value;

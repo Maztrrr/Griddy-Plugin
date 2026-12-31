@@ -35,6 +35,8 @@ struct EvaluatedParams
     FloatColorRGBA outlineColor = {0.0, 0.0, 0.0, 1.0};
     bool taperEnabled = false;
     double taperValuePercent = 0.0;
+    bool cornerPointsEnabled = false;
+    double cornerSize = 20.0;
 
     // Blur & Feather
     double blurAmount = 5.0;

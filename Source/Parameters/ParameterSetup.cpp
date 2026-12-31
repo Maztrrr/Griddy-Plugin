@@ -114,6 +114,23 @@ PF_Err SetupParameters(PF_InData* inData, PF_OutData* outData)
         PF_ParamFlag_NONE,
         DISK_ID_TAPER_VALUE);
 
+    PF_ADD_CHECKBOXX("Corner Points", FALSE, PF_ParamFlag_NONE, DISK_ID_CORNER_POINTS);
+
+    PF_ADD_FLOAT_SLIDERX(
+        "Corner Size",
+        1.0f,
+        500.0f,
+        4.0f,
+        100.0f,
+        20.0f,
+        PF_Precision_TENTHS,
+        PF_ValueDisplayFlag_NONE,
+        PF_ParamFlag_NONE,
+        DISK_ID_CORNER_SIZE);
+
+    AEFX_CLR_STRUCT(def);
+    PF_ADD_LAYER("Corner Icon", PF_LayerDefault_NONE, DISK_ID_CORNER_ICON);
+
     AEFX_CLR_STRUCT(def);
     PF_END_TOPIC(DISK_ID_GRID_GROUP_END);
 

@@ -17,6 +17,7 @@ public:
         const EvaluatedParams& params,
         const GeometryOutput& geom,
         const PF_EffectWorld* inputWorld,
+        const PF_EffectWorld* iconWorld,
         PF_EffectWorld* outputWorld,
         PF_PixelFormat pixelFormat);
 };

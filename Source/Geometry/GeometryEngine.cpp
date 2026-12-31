@@ -182,4 +182,45 @@ GeometryOutput GeometryEngine::Evaluate(const GeometryInput& input)
     return out;
 }
 
+bool GeometryEngine::SolveP1P2FromCornerDrag(
+    int draggedCornerIndex,
+    const Vec2& newCornerPhys,
+    const Vec2& anchorCornerPhys,
+    double sizePercent,
+    double rotationDegrees,
+    bool p1WasLeft,
+    bool p1WasTop,
+    Vec2& outP1Phys,
+    Vec2& outP2Phys)
+{
+    const double scale = sizePercent / 100.0;
+    if (scale <= 1e-4 || draggedCornerIndex < 0 || draggedCornerIndex > 3)
+    {
+        return false;
+    }
+
+    const double sx = (draggedCornerIndex == 1 || draggedCornerIndex == 2) ? 1.0 : -1.0;
+    const double sy = (draggedCornerIndex == 2 || draggedCornerIndex == 3) ? 1.0 : -1.0;
+
+    const RotationBasis rot = RotationBasis::FromDegrees(rotationDegrees);
+    const Vec2 newCenter = 0.5 * (newCornerPhys + anchorCornerPhys);
+    const Vec2 deltaHalf = 0.5 * (newCornerPhys - anchorCornerPhys);
+
+    const double signedBaseHalfW = (deltaHalf.Dot(rot.axisU) * sx) / scale;
+    const double signedBaseHalfH = (deltaHalf.Dot(rot.axisV) * sy) / scale;
+
+    const double p1SignX = p1WasLeft ? -1.0 : 1.0;
+    const double p1SignY = p1WasTop ? -1.0 : 1.0;
+
+    outP1Phys = {
+        newCenter.x + p1SignX * signedBaseHalfW,
+        newCenter.y + p1SignY * signedBaseHalfH
+    };
+    outP2Phys = {
+        newCenter.x - p1SignX * signedBaseHalfW,
+        newCenter.y - p1SignY * signedBaseHalfH
+    };
+    return true;
+}
+
 } // namespace Griddy

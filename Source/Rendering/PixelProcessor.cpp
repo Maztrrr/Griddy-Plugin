@@ -83,9 +83,16 @@ struct CompositeParams
     GridStyleParams gridStyle;
     double aaWidth = 1.0;
     double gridMaxPerpReach = 0.0;
+    bool hasCorners = false;
+    double cornerMaxReach = 0.0;
+    const EvaluatedParams* evalParams = nullptr;
+    const CustomIconBuffer* customIcon = nullptr;
 };
 
-CompositeParams BuildCompositeParams(const EvaluatedParams& params, const CoordinateMapping& mapping)
+CompositeParams BuildCompositeParams(
+    const EvaluatedParams& params,
+    const CoordinateMapping& mapping,
+    const CustomIconBuffer* customIcon)
 {
     CompositeParams cp;
     cp.hasBlur = (params.blurAmount > 1e-4);
@@ -95,12 +102,21 @@ CompositeParams BuildCompositeParams(const EvaluatedParams& params, const Coordi
     cp.insideFeather = std::max(0.0, params.insideFeather);
     cp.gridStyle = GridStyleParams::FromEvaluatedParams(params);
     cp.aaWidth = ComputePhysicalAAWidth(mapping);
+    cp.evalParams = &params;
+    cp.customIcon = customIcon;
 
     if (cp.gridStyle.enabled)
     {
         const double halfLine = 0.5 * std::max(0.0, cp.gridStyle.lineSize);
         const double outThick = cp.gridStyle.outlineEnabled ? std::max(0.0, cp.gridStyle.outlineThickness) : 0.0;
         cp.gridMaxPerpReach = halfLine + outThick + cp.aaWidth;
+    }
+
+    cp.hasCorners = params.cornerPointsEnabled && (params.cornerSize > 0.0);
+    if (cp.hasCorners)
+    {
+        const double outThick = params.outlineEnabled ? std::max(0.0, params.outlineThickness) : 0.0;
+        cp.cornerMaxReach = 0.5 * params.cornerSize + outThick + cp.aaWidth + 1.0;
     }
     return cp;
 }
@@ -182,6 +198,32 @@ inline void CompositePixel(
                 g = gridG + g * invG;
                 b = gridB + b * invG;
                 a = gridA + a * invG;
+            }
+        }
+    }
+
+    if (cp.hasCorners && cp.evalParams)
+    {
+        const bool nearCorner =
+            (std::abs(std::abs(localU) - geom.halfWidth) <= cp.cornerMaxReach) &&
+            (std::abs(std::abs(localV) - geom.halfHeight) <= cp.cornerMaxReach);
+
+        if (nearCorner)
+        {
+            const CornerIconSample iconSample = CornerIconRenderer::EvaluateAtPoint(
+                geom,
+                *cp.evalParams,
+                cp.customIcon,
+                physPt,
+                cp.aaWidth);
+
+            if (iconSample.a > 0.0)
+            {
+                const double invI = 1.0 - std::min(1.0, iconSample.a);
+                r = iconSample.r + r * invI;
+                g = iconSample.g + g * invI;
+                b = iconSample.b + b * invI;
+                a = iconSample.a + a * invI;
             }
         }
     }
@@ -278,8 +320,11 @@ void RenderWorldTyped(
                     (std::abs(u - geom.halfWidth) <= cp.gridMaxPerpReach) ||
                     (std::abs(v + geom.halfHeight) <= cp.gridMaxPerpReach) ||
                     (std::abs(v - geom.halfHeight) <= cp.gridMaxPerpReach));
+                const bool nearCorner = cp.hasCorners && (
+                    (std::abs(std::abs(u) - geom.halfWidth) <= cp.cornerMaxReach) &&
+                    (std::abs(std::abs(v) - geom.halfHeight) <= cp.cornerMaxReach));
 
-                if (strictlyInside && !nearGrid)
+                if (strictlyInside && !nearGrid && !nearCorner)
                 {
                     if (srcPixelValid)
                     {
@@ -331,6 +376,7 @@ PF_Err PixelProcessor::RenderWorld(
     const EvaluatedParams& params,
     const GeometryOutput& geom,
     const PF_EffectWorld* src,
+    const PF_EffectWorld* iconWorld,
     PF_EffectWorld* dst,
     PF_PixelFormat pixelFormat)
 {
@@ -339,10 +385,20 @@ PF_Err PixelProcessor::RenderWorld(
         return PF_Err_BAD_CALLBACK_PARAM;
     }
 
-    const CompositeParams cp = BuildCompositeParams(params, geom.mapping);
+    CustomIconBuffer customIcon;
+    const CustomIconBuffer* customIconPtr = nullptr;
+    if (params.cornerPointsEnabled && iconWorld)
+    {
+        if (CornerIconRenderer::UnpackIconWorld(iconWorld, pixelFormat, customIcon))
+        {
+            customIconPtr = &customIcon;
+        }
+    }
 
-    // Pure pass-through when blur, fill, and grid lines are all inactive
-    if (!cp.hasBlur && !cp.hasFill && !cp.gridStyle.enabled)
+    const CompositeParams cp = BuildCompositeParams(params, geom.mapping, customIconPtr);
+
+    // Pure pass-through when blur, fill, grid lines, and corner icons are all inactive
+    if (!cp.hasBlur && !cp.hasFill && !cp.gridStyle.enabled && !cp.hasCorners)
     {
         return CopyWorldWithOrigin(src, dst, pixelFormat);
     }
@@ -484,14 +540,15 @@ void PixelProcessor::RenderFloat4Buffer(
     const float* srcARGB,
     float* dstARGB,
     int width,
-    int height)
+    int height,
+    const CustomIconBuffer* customIcon)
 {
     if (!srcARGB || !dstARGB || width <= 0 || height <= 0)
     {
         return;
     }
 
-    const CompositeParams cp = BuildCompositeParams(params, geom.mapping);
+    const CompositeParams cp = BuildCompositeParams(params, geom.mapping, customIcon);
 
     std::vector<float> blurOut;
     std::vector<float> blurScratch;

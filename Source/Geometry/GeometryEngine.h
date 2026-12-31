@@ -81,6 +81,22 @@ public:
         const Bounds2D& bounds,
         double& outTMin,
         double& outTMax);
+
+    /**
+     * Inverse transform for interactive corner dragging: solves updated reference P1 & P2
+     * when transformed corner (0=TL, 1=TR, 2=BR, 3=BL) is dragged to `newCornerPhys`
+     * while anchoring `anchorCornerPhys` under current `sizePercent` and `rotationDegrees`.
+     */
+    static bool SolveP1P2FromCornerDrag(
+        int draggedCornerIndex,
+        const Vec2& newCornerPhys,
+        const Vec2& anchorCornerPhys,
+        double sizePercent,
+        double rotationDegrees,
+        bool p1WasLeft,
+        bool p1WasTop,
+        Vec2& outP1Phys,
+        Vec2& outP2Phys);
 };
 
 } // namespace Griddy
